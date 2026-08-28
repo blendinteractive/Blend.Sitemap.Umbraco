@@ -4,6 +4,8 @@ using StackExchange.Profiling.Internal;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.PublishedContent;
@@ -16,7 +18,7 @@ namespace Blend.Sitemap
 {
     public interface ISitemapBuilder
     {
-        public SitemapViewModel GetSitemap();
+        public Task<SitemapViewModel> GetSitemap();
     }
 
     public class SitemapBuilder : ISitemapBuilder
@@ -24,13 +26,13 @@ namespace Blend.Sitemap
         private readonly SitemapOptions config;
         private readonly IUmbracoContextFactory factory;
         private readonly IRelationService relationService;
-        private readonly ILocalizationService localization;
+        private readonly ILanguageService localization;
         private readonly IAppPolicyCache runtimeCache;
         private readonly TimeSpan cacheDuration;
         private readonly IDomainService _domainService;
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IPublishedContentQuery _contentQuery;
 
-        private IPublishedContentCache contentCache;
         private IPublishedMediaCache mediaCache;
         private List<SitemapPage> sitemapPages;
         private ILanguage defaultLocal;
@@ -39,7 +41,7 @@ namespace Blend.Sitemap
         private readonly string[] _imageAliases = { "Image", "umbracoMediaVectorGraphics" };
         private const string MediaRelationAlias = "umbMedia";
 
-        public SitemapBuilder(IOptions<SitemapOptions> options, IUmbracoContextFactory factory, IRelationService relationService, ILocalizationService localization, AppCaches appCaches, IDomainService domainService, IHttpContextAccessor httpContextAccessor)
+        public SitemapBuilder(IOptions<SitemapOptions> options, IUmbracoContextFactory factory, IRelationService relationService, ILanguageService localization, AppCaches appCaches, IDomainService domainService, IHttpContextAccessor httpContextAccessor, IPublishedContentQuery contentQuery)
         {
             config = options.Value;
             this.factory = factory;
@@ -51,11 +53,12 @@ namespace Blend.Sitemap
             cacheDuration = TimeSpan.FromMinutes(config.CacheMinutes > 0 ? config.CacheMinutes : 15);
             _domainService = domainService;
             _httpContextAccessor = httpContextAccessor;
+            _contentQuery = contentQuery;
         }
 
-        public SitemapViewModel GetSitemap()
+        public async Task<SitemapViewModel> GetSitemap()
         {
-            foreach (var local in localization.GetAllLanguages())
+            foreach (var local in await localization.GetAllAsync())
             {
                 if (local.IsDefault)
                     defaultLocal = local;
@@ -66,7 +69,7 @@ namespace Blend.Sitemap
             var baseUrl = $"{request.Host}{request.PathBase}";
 
             var cacheKey = "sitemap";
-            var allDomains = _domainService.GetAll(false);
+            var allDomains = await _domainService.GetAllAsync(false);
             var currentDomain = allDomains
                 .FirstOrDefault(x => x.DomainName.Contains(baseUrl, StringComparison.OrdinalIgnoreCase));
             if (currentDomain is not null)
@@ -82,19 +85,18 @@ namespace Blend.Sitemap
         private void LoadPages(IDomain domain)
         {
             var reference = factory.EnsureUmbracoContext();
-            contentCache = reference.UmbracoContext.Content;
             mediaCache = reference.UmbracoContext.Media;
             sitemapPages.Clear();
 
             if (domain is not null)
             {
-                var rootNode = contentCache.GetById(domain.RootContentId.Value);
+                var rootNode = _contentQuery.Content(domain.RootContentId.Value);
                 if (rootNode is not null)
                     GetPages(rootNode, domain.LanguageIsoCode);
             }
             else
             {
-                var roots = contentCache.GetAtRoot(defaultLocal.IsoCode);
+                var roots = _contentQuery.ContentAtRoot();
                 foreach (var root in roots)
                     GetPages(root, defaultLocal.IsoCode);
             }
