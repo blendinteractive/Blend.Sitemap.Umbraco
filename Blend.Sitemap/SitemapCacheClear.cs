@@ -66,7 +66,7 @@ namespace Blend.Sitemap
             }
         }
 
-        private void InvalidateCache(IEnumerable<MoveEventInfo<IContent>> pages)
+        private void InvalidateCache(IEnumerable<MoveEventInfoBase<IContent>> pages)
         {
             if (pages.Any(x => _documentTypeAliases.Contains(x.Entity.ContentType.Alias)))
             {

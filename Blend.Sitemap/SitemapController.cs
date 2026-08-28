@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using System.Threading.Tasks;
 
 namespace Blend.Sitemap
 {
@@ -12,9 +13,9 @@ namespace Blend.Sitemap
         }
 
         [Route("sitemap.xml")]
-        public IActionResult Sitemap()
+        public async Task<IActionResult> Sitemap()
         {
-            var model = _sitemapBuilder.GetSitemap();
+            var model = await _sitemapBuilder.GetSitemap();
 
             return View(model);
         }

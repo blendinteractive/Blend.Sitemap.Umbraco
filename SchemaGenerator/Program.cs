@@ -28,7 +28,7 @@ namespace SchemaGenerator
             var path = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, options.OutputFile));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             await File.WriteAllTextAsync(path, schema);
-            Console.WriteLine("AppSettins Schema witten to {0}", path);
+            Console.WriteLine("AppSettings Schema written to {0}", path);
         }
     }
 }
